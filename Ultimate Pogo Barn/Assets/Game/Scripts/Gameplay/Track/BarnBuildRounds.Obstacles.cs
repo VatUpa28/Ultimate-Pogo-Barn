@@ -1,6 +1,9 @@
 using UnityEngine;
 
 public partial class BarnBuildRounds {
+    [SerializeField] private ObstacleEffect hazardEffect;
+    private readonly float[] nextHazardTime = new float[2];
+
     private Material dungeonMaterial;
     private Material sawMaterial;
     private Mesh sawMesh;

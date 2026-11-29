@@ -62,6 +62,7 @@ public partial class BarnBuildRounds {
             Destroy(oldRider);
         }
 
+        nextHazardTime[playerIndex] = 0f;
         GameObject newRider = Instantiate(pogoPlayerPrefab, position, Quaternion.identity, transform);
         newRider.name = playerIndex == 0 ? Player1Name : Player2Name;
         (playerIndex == 0 ? characterSelection : characterSelectionPlayer2)?.ApplyToRider(newRider, playerIndex);
@@ -107,25 +108,37 @@ public partial class BarnBuildRounds {
             if (playerIndex == 0) riderInWater = true;
             else player2InWater = true;
         }
-        if (position.y < backdrop.SurfaceHeight - 2.1f || HitsHazard(position)) {
-            if (respawnsRemaining[playerIndex] > 0) {
-                respawnsRemaining[playerIndex]--;
-                RespawnAtFlag(playerIndex, position);
-            }
-            else {
-                playerFinishedRound[playerIndex] = true;
-                RemoveRider(playerIndex);
-                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " is out of respawns";
-                checkpointNotice = false;
-                noticeUntil = Time.unscaledTime + 2f;
-                ResolveRideIfComplete();
-            }
+        if (position.y < backdrop.SurfaceHeight - 2.1f) {
+            LoseLife(playerIndex, position);
+            return;
+        }
+        if (HitsHazard(position) && Time.time >= nextHazardTime[playerIndex]) {
+            nextHazardTime[playerIndex] = Time.time + 0.5f;
+            if (hazardEffect != null)
+                hazardEffect.Apply(target, () => LoseLife(playerIndex, position));
+            else
+                LoseLife(playerIndex, position);
             return;
         }
         Vector3 previous = playerIndex == 0 ? previousRiderPosition : previousPlayer2Position;
         CheckCourseFlag(playerIndex, previous, position);
         if (playerIndex == 0) previousRiderPosition = position;
         else previousPlayer2Position = position;
+    }
+
+    private void LoseLife(int playerIndex, Vector3 position) {
+        if (respawnsRemaining[playerIndex] > 0) {
+            respawnsRemaining[playerIndex]--;
+            RespawnAtFlag(playerIndex, position);
+        }
+        else {
+            playerFinishedRound[playerIndex] = true;
+            RemoveRider(playerIndex);
+            notice = (playerIndex == 0 ? Player1Name : Player2Name) + " is out of respawns";
+            checkpointNotice = false;
+            noticeUntil = Time.unscaledTime + 2f;
+            ResolveRideIfComplete();
+        }
     }
 
     private void EndRide() {

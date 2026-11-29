@@ -39,6 +39,8 @@ public partial class BarnBuildRounds {
     }
 
     private void SetupCourse() {
+        if (hazardEffect == null)
+            hazardEffect = Resources.Load<ObstacleEffect>("BarnCourse/Effects/RespawnEffect");
         menuButton = Resources.Load<Texture2D>("BarnCourse/UI/button_rectangle_depth_flat");
         menuHover = Resources.Load<Texture2D>("BarnCourse/UI/button_rectangle_depth_gloss");
         courseCursor = Resources.Load<Texture2D>("BarnCourse/Cursor/pointer_a");
