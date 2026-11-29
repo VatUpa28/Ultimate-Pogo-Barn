@@ -140,6 +140,14 @@ public class CharacterSelectionUI : MonoBehaviour
         if (holder != null && holder.childCount > 0) SetAnimal(holder.GetChild(0), character);
     }
 
+    private CharacterData GetSavedCharacter()
+    {
+        string saved = PlayerPrefs.GetString(PreferenceKey);
+        return database == null || string.IsNullOrEmpty(saved)
+            ? null
+            : database.characters.Find(character => character != null && character.name == saved);
+    }
+
     private static void SetAnimal(Transform defaultAnimal, CharacterData character)
     {
         if (character == null || character.characterPrefab == null) return;
