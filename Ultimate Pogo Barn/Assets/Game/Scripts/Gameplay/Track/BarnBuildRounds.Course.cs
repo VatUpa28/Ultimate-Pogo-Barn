@@ -27,7 +27,7 @@ public partial class BarnBuildRounds {
     private bool sectionAddedThisRound;
     private bool initialBuildPending;
     private const int ObstaclePlacementLimit = 3;
-    private const int WinningScore = 1000;
+    private const int WinningScore = 2000;
     private int obstaclePlacements;
 
     private static readonly Piece[] Blueprints = {

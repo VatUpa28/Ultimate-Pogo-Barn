@@ -10,11 +10,13 @@ public class PlayerController : MonoBehaviour {
     }
 
     private const float TrackJumpBufferTime = 0.19f;
-    private const float TrackAirTurnRate = 4.8f;
+    private const float TrackAirTurnRate = 12f;
+    private const float TrackBaseMinJumpHeightSpeed = 3.75f;
+    private const float TrackBaseMaxJumpHeightSpeed = 6f;
     [SerializeField] private float trackSpinSpeed = 135f;
     [SerializeField] private float trackJumpSpeed = 3.55f;
-    [SerializeField] private float trackMinJumpHeightSpeed = 3.75f;
-    [SerializeField] private float trackMaxJumpHeightSpeed = 6f;
+    [SerializeField] private float trackMinJumpHeightSpeed = 4.6f;
+    [SerializeField] private float trackMaxJumpHeightSpeed = 7f;
 
     [SerializeField] private float trackChargeTime = 0.52f;
     [SerializeField] private float trackWobble = 8f;
@@ -326,10 +328,20 @@ public class PlayerController : MonoBehaviour {
             ? chargeTime / duration
             : 1f;
 
-        float horizontalSpeed = useTrackSteering ? trackJumpSpeed : Mathf.Lerp(minJumpSpeed, maxJumpSpeed, chargeRatio);
         float verticalSpeed = useTrackSteering
             ? Mathf.Lerp(trackMinJumpHeightSpeed, trackMaxJumpHeightSpeed, chargeRatio)
             : verticalJumpSpeed;
+        float horizontalSpeed;
+        if (useTrackSteering) {
+            float originalVerticalSpeed = Mathf.Lerp(
+                TrackBaseMinJumpHeightSpeed,
+                TrackBaseMaxJumpHeightSpeed,
+                chargeRatio);
+            horizontalSpeed = trackJumpSpeed * originalVerticalSpeed / verticalSpeed;
+        }
+        else {
+            horizontalSpeed = Mathf.Lerp(minJumpSpeed, maxJumpSpeed, chargeRatio);
+        }
 
         Vector3 jumpVelocity = lockedJumpDirection * horizontalSpeed + Vector3.up * verticalSpeed;
 
