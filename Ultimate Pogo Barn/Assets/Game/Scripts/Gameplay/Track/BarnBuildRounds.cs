@@ -47,12 +47,18 @@ public partial class BarnBuildRounds : MonoBehaviour
     [SerializeField] private Font menuFont;
     [SerializeField] private CharacterDatabase characterDatabase;
     private CharacterSelectionUI characterSelection;
+    private CharacterSelectionUI characterSelectionPlayer2;
+    private CharacterSelectionUI activeCharacterSelection;
     private GUISkin menuSkin;
     private GUIStyle menuHeading;
 
-    private enum RoundPhase { Menu, Riding, Choosing, Placing, Won, SelectingCharacter }
+    private enum RoundPhase { Menu, Countdown, Riding, RoundSummary, Choosing, Placing, Won, SelectingCharacter }
     private RoundPhase phase;
     private GameObject rider;
+    private GameObject riderPlayer2;
+    private Camera player2Camera;
+    private InputAction[] playerMoveActions;
+    private InputAction[] playerJumpActions;
     private int wallQuarterTurns;
     private bool IsWall => selectedPrefab == null && selectedPiece == Piece.Wall;
     private Vector3 spawnPoint;
@@ -60,6 +66,15 @@ public partial class BarnBuildRounds : MonoBehaviour
     private readonly HashSet<Vector2Int> hazardCells = new HashSet<Vector2Int>();
     private BarnBackdrop backdrop;
     private bool riderInWater;
+    private bool player2InWater;
+    private Vector3 previousPlayer2Position;
+    private readonly int[] respawnsRemaining = { 1, 1 };
+    private readonly bool[] playerFinishedRound = new bool[2];
+    private int builderPlayerIndex;
+    private float buildTurnSeconds = 18f;
+    private float buildTurnRemaining;
+    private float countdownRemaining;
+    private float summaryRemaining;
     private Quaternion buildCameraRotation;
     private int firstRow = -(SectionRows / 2);
     private readonly List<(Piece piece, PrefabOption custom)> offers = new List<(Piece, PrefabOption)>();
@@ -92,6 +107,32 @@ public partial class BarnBuildRounds : MonoBehaviour
     }
 
     private float MenuWidth => Mathf.Min(PanelWidth, Screen.width * 0.4f);
+
+    private string player1Name = "Player 1";
+    private string player2Name = "Player 2";
+
+    public string Player1Name
+    {
+        get { return player1Name; }
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                player1Name = value.Trim();
+        }
+    }
+
+    public string Player2Name
+    {
+        get { return player2Name; }
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                player2Name = value.Trim();
+        }
+    }
+
+    private string player1NameInput = "Player 1";
+    private string player2NameInput = "Player 2";
 
     private void Start()
     {
@@ -139,7 +180,16 @@ public partial class BarnBuildRounds : MonoBehaviour
         if (pogoPlayerPrefab != null)
         {
             characterSelection = gameObject.AddComponent<CharacterSelectionUI>();
-            characterSelection.Initialize(characterDatabase, pogoPlayerPrefab, PhotographCharacter);
+            characterSelection.Initialize(characterDatabase, pogoPlayerPrefab, PhotographCharacter, 0);
+            characterSelectionPlayer2 = gameObject.AddComponent<CharacterSelectionUI>();
+            characterSelectionPlayer2.Initialize(characterDatabase, pogoPlayerPrefab, PhotographCharacter, 1);
+            activeCharacterSelection = characterSelection;
+            playerMoveActions = new[] { CreateMoveAction(0), CreateMoveAction(1) };
+            playerJumpActions = new[]
+            {
+                new InputAction("Jump P1", InputActionType.Button, "<Keyboard>/space"),
+                new InputAction("Jump P2", InputActionType.Button, "<Keyboard>/enter")
+            };
             SetupCourse();
         }
         else
@@ -204,45 +254,63 @@ public partial class BarnBuildRounds : MonoBehaviour
         foreach (Transform blade in sawBlades)
             if (blade) blade.Rotate(0f, 0f, 390f * Time.deltaTime, Space.Self);
 
-        bool building = phase == RoundPhase.Choosing || phase == RoundPhase.Placing;
-        float sidebar = building ? MenuWidth / Screen.width : 0f;
-        mapCamera.rect = new Rect(sidebar, 0f, 1f - sidebar, 1f);
-        if (building) MoveCamera();
-
-        if (phase == RoundPhase.Riding)
-            UpdateRide();
-        else if (phase == RoundPhase.Placing)
-            UpdatePlacementPreview();
-    }
-
-    private void UpdateRide()
-    {
-        runTime += Time.deltaTime;
-        if (rider == null) return;
-
-        Vector3 position = rider.transform.position;
-        float waterHeight = backdrop.SurfaceHeight;
-        if (!riderInWater && position.y - 0.5f <= waterHeight)
+        if (phase == RoundPhase.Menu || phase == RoundPhase.Won || phase == RoundPhase.SelectingCharacter)
         {
-            backdrop.Splash(position);
-            BurstAt(new Vector3(position.x, waterHeight, position.z), new Color(0.25f, 0.85f, 1f), 28);
-            riderInWater = true;
-        }
-        if (position.y < waterHeight - 2.1f || HitsHazard(position))
-        {
-            RespawnAtFlag(position);
+            mapCamera.rect = new Rect(0f, 0f, 1f, 1f);
+            if (player2Camera != null) player2Camera.enabled = false;
             return;
         }
 
-        CheckCourseFlag(previousRiderPosition, position);
-        previousRiderPosition = position;
-    }
-
-    private void UpdatePlacementPreview()
-    {
-        if (PlacementComplete)
+        if (phase == RoundPhase.Countdown || phase == RoundPhase.Riding)
         {
-            preview.SetActive(false);
+            bool splitView = rider != null && riderPlayer2 != null;
+            mapCamera.rect = splitView ? new Rect(0f, 0f, 0.5f, 1f) : new Rect(0f, 0f, 1f, 1f);
+            if (player2Camera != null)
+            {
+                player2Camera.rect = new Rect(0.5f, 0f, 0.5f, 1f);
+                player2Camera.enabled = splitView;
+            }
+            if (phase == RoundPhase.Countdown)
+            {
+                countdownRemaining -= Time.deltaTime;
+                if (countdownRemaining <= 0f)
+                {
+                    phase = RoundPhase.Riding;
+                    foreach (InputAction action in playerMoveActions) action.Enable();
+                    foreach (InputAction action in playerJumpActions) action.Enable();
+                }
+                return;
+            }
+            runTime += Time.deltaTime;
+            UpdateRider(0);
+            if (phase == RoundPhase.Riding)
+                UpdateRider(1);
+            return;
+        }
+
+        if (phase == RoundPhase.RoundSummary)
+        {
+            mapCamera.rect = new Rect(0f, 0f, 1f, 1f);
+            if (player2Camera != null) player2Camera.enabled = false;
+            summaryRemaining -= Time.deltaTime;
+            if (summaryRemaining <= 0f) BeginBuilderTurn(0);
+            return;
+        }
+
+        if (phase == RoundPhase.Choosing || phase == RoundPhase.Placing)
+        {
+            buildTurnRemaining -= Time.deltaTime;
+            if (buildTurnRemaining <= 0f)
+            {
+                AdvanceBuilderTurn();
+                return;
+            }
+        }
+
+        mapCamera.rect = new Rect(0f, 0f, 1f, 1f);
+        if (player2Camera != null) player2Camera.enabled = false;
+        MoveCamera();
+        if (phase != RoundPhase.Placing)
             return;
         }
 
@@ -256,8 +324,12 @@ public partial class BarnBuildRounds : MonoBehaviour
         {
             Ray ray = mapCamera.ScreenPointToRay(mouse.position.ReadValue());
             UpdatePlacement(ray);
-            if (mouse.leftButton.wasPressedThisFrame && validPlacement)
+            if (mouse.leftButton.wasPressedThisFrame && !placedThisRound && validPlacement)
+            {
                 PlacePiece();
+                if (phase != RoundPhase.Placing)
+                    return;
+            }
         }
 
         preview.SetActive(pointerOverMap && !PlacementComplete);
@@ -269,7 +341,17 @@ public partial class BarnBuildRounds : MonoBehaviour
     {
         if (phase == RoundPhase.Choosing) PreparePiecePhotos();
         if (phase == RoundPhase.Riding && mapCamera != null)
-            FollowRider(false);
+        {
+            if (rider != null && riderPlayer2 != null)
+            {
+                FollowRider(0, false);
+                FollowRider(1, false);
+            }
+            else if (rider != null)
+                FollowRider(0, false, mapCamera);
+            else if (riderPlayer2 != null)
+                FollowRider(1, false, mapCamera);
+        }
     }
 
     private void UpdatePlacement(Ray ray)
@@ -458,8 +540,14 @@ public partial class BarnBuildRounds : MonoBehaviour
 
     private void BeginRide()
     {
-        phase = RoundPhase.Riding;
+        phase = RoundPhase.Countdown;
         preview.SetActive(false);
+        respawnsRemaining[0] = 1;
+        respawnsRemaining[1] = 1;
+        playerFinishedRound[0] = false;
+        playerFinishedRound[1] = false;
+        firstPlayerAtEnd = -1;
+        countdownRemaining = 3f;
         var spawnCell = new Vector2Int(courseColumn, firstRow);
         bool foundClearCell = false;
         float bestScore = float.PositiveInfinity;
@@ -485,37 +573,136 @@ public partial class BarnBuildRounds : MonoBehaviour
         }
 
         spawnPoint = CellPosition(spawnCell, tileHeights[spawnCell] + (foundClearCell ? 0.58f : 3f));
-        SpawnRider(spawnPoint);
-        FollowRider(true);
+        EnsurePlayer2Camera();
+        SpawnRider(0, spawnPoint + Vector3.left * 0.72f);
+        SpawnRider(1, spawnPoint + Vector3.right * 0.72f);
+        foreach (InputAction action in playerMoveActions) action.Disable();
+        foreach (InputAction action in playerJumpActions) action.Disable();
+        FollowRider(0, true);
+        FollowRider(1, true);
     }
 
-    private void SpawnRider(Vector3 position)
+    private static InputAction CreateMoveAction(int playerIndex)
     {
-        RemoveRider();
-        riderInWater = false;
-        rider = Instantiate(pogoPlayerPrefab, position, Quaternion.identity, transform);
-        characterSelection?.ApplyToRider(rider);
-        previousRiderPosition = position;
+        InputAction action = new InputAction("Move P" + (playerIndex + 1), InputActionType.Value, expectedControlType: "Vector2");
+        bool playerOne = playerIndex == 0;
+        action.AddCompositeBinding("2DVector")
+            .With("Up", playerOne ? "<Keyboard>/w" : "<Keyboard>/upArrow")
+            .With("Down", playerOne ? "<Keyboard>/s" : "<Keyboard>/downArrow")
+            .With("Left", playerOne ? "<Keyboard>/a" : "<Keyboard>/leftArrow")
+            .With("Right", playerOne ? "<Keyboard>/d" : "<Keyboard>/rightArrow");
+        return action;
     }
 
-    private void RemoveRider()
+    private void SpawnRider(int playerIndex, Vector3 position)
     {
-        if (rider == null)
+        GameObject oldRider = playerIndex == 0 ? rider : riderPlayer2;
+        if (oldRider != null)
+        {
+            oldRider.SetActive(false);
+            Destroy(oldRider);
+        }
+
+        GameObject newRider = Instantiate(pogoPlayerPrefab, position, Quaternion.identity, transform);
+        newRider.name = playerIndex == 0 ? Player1Name : Player2Name;
+        (playerIndex == 0 ? characterSelection : characterSelectionPlayer2)?.ApplyToRider(newRider, playerIndex);
+        PlayerController controller = newRider.GetComponent<PlayerController>();
+        if (controller != null)
+            controller.SetLocalInputActions(playerMoveActions[playerIndex], playerJumpActions[playerIndex]);
+
+        if (playerIndex == 0)
+        {
+            rider = newRider;
+            riderInWater = false;
+            previousRiderPosition = position;
+        }
+        else
+        {
+            riderPlayer2 = newRider;
+            player2InWater = false;
+            previousPlayer2Position = position;
+        }
+    }
+
+    private void RemoveRider(int playerIndex)
+    {
+        GameObject target = playerIndex == 0 ? rider : riderPlayer2;
+        if (target == null)
             return;
-        rider.SetActive(false);
-        Destroy(rider);
-        rider = null;
+        target.SetActive(false);
+        Destroy(target);
+        if (playerIndex == 0) rider = null;
+        else riderPlayer2 = null;
     }
 
-    private void FollowRider(bool immediate)
+    private void RemoveRiders()
     {
-        if (rider == null)
+        RemoveRider(0);
+        RemoveRider(1);
+    }
+
+    private void EnsurePlayer2Camera()
+    {
+        if (player2Camera != null || mapCamera == null)
+            return;
+        GameObject cameraObject = new GameObject("Player 2 Camera");
+        cameraObject.transform.SetParent(transform);
+        player2Camera = cameraObject.AddComponent<Camera>();
+        player2Camera.CopyFrom(mapCamera);
+        player2Camera.enabled = true;
+        player2Camera.targetTexture = null;
+        player2Camera.rect = new Rect(0.5f, 0f, 0.5f, 1f);
+        player2Camera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Base;
+    }
+
+    private void UpdateRider(int playerIndex)
+    {
+        GameObject target = playerIndex == 0 ? rider : riderPlayer2;
+        if (target == null) return;
+        Vector3 position = target.transform.position;
+        bool inWater = playerIndex == 0 ? riderInWater : player2InWater;
+        if (!inWater && position.y - 0.5f <= backdrop.SurfaceHeight)
+        {
+            backdrop.Splash(position);
+            BurstAt(new Vector3(position.x, backdrop.SurfaceHeight, position.z), new Color(0.25f, 0.85f, 1f), 28);
+            if (playerIndex == 0) riderInWater = true;
+            else player2InWater = true;
+        }
+        if (position.y < backdrop.SurfaceHeight - 2.1f || HitsHazard(position))
+        {
+            if (respawnsRemaining[playerIndex] > 0)
+            {
+                respawnsRemaining[playerIndex]--;
+                RespawnAtFlag(playerIndex, position);
+            }
+            else
+            {
+                playerFinishedRound[playerIndex] = true;
+                RemoveRider(playerIndex);
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " is out of respawns";
+                checkpointNotice = false;
+                noticeUntil = Time.unscaledTime + 2f;
+                ResolveRideIfComplete();
+            }
+            return;
+        }
+        Vector3 previous = playerIndex == 0 ? previousRiderPosition : previousPlayer2Position;
+        CheckCourseFlag(playerIndex, previous, position);
+        if (playerIndex == 0) previousRiderPosition = position;
+        else previousPlayer2Position = position;
+    }
+
+    private void FollowRider(int playerIndex, bool immediate, Camera cameraOverride = null)
+    {
+        GameObject riderToFollow = playerIndex == 0 ? rider : riderPlayer2;
+        Camera followCamera = cameraOverride != null ? cameraOverride : playerIndex == 0 ? mapCamera : player2Camera;
+        if (riderToFollow == null || followCamera == null)
             return;
 
-        Vector3 target = rider.transform.position + Vector3.up * 1.15f;
+        Vector3 target = riderToFollow.transform.position + Vector3.up * 1.15f;
         float blend = immediate ? 1f : 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
         Vector3 offset = new Vector3(0f, 2.05f, -6.3f);
-        Vector3 desired = Vector3.Lerp(mapCamera.transform.position, target + offset, blend);
+        Vector3 desired = Vector3.Lerp(followCamera.transform.position, target + offset, blend);
         desired.x = target.x;
         Vector3 cameraRay = desired - target;
         if (Physics.SphereCast(target, 0.22f, cameraRay.normalized, out RaycastHit hit, cameraRay.magnitude,
@@ -523,17 +710,17 @@ public partial class BarnBuildRounds : MonoBehaviour
             desired = target + cameraRay.normalized * Mathf.Max(0.45f, hit.distance - 0.2f);
 
         desired.y = Mathf.Max(desired.y, target.y + 0.35f);
-        mapCamera.transform.SetPositionAndRotation(desired, Quaternion.LookRotation(new Vector3(0f, -0.24f, 1f), Vector3.up));
+        followCamera.transform.SetPositionAndRotation(desired, Quaternion.LookRotation(new Vector3(0f, -0.24f, 1f), Vector3.up));
     }
 
     private void EndRide()
     {
-        RemoveRider();
+        RemoveRiders();
         FocusFront();
         buildYaw = buildCameraRotation.eulerAngles.y;
         buildPitch = 32f;
         buildZoom = 1f;
-        OfferBuildPieces();
+        BeginBuilderTurn(0);
     }
 
     private void DrawChoice(Piece piece)
@@ -603,7 +790,8 @@ public partial class BarnBuildRounds : MonoBehaviour
         if (PlacementComplete || (!IsSection && obstacles.Contains(selectedCell)))
             return;
 
-        if (IsSection)
+        bool placedSection = IsSection;
+        if (placedSection)
         {
             if (selectedPrefab == null) AppendSection(selectedPiece);
             else AppendCustomPlatform(selectedPrefab.prefab);
@@ -632,7 +820,17 @@ public partial class BarnBuildRounds : MonoBehaviour
             if (selectedPiece == Piece.Spikes || selectedPiece == Piece.Saw) hazardCells.Add(selectedCell);
         }
 
-        if (!IsSection) obstaclePlacements++;
+        if (placedSection)
+        {
+            placedThisRound = true;
+            AdvanceBuilderTurn();
+            return;
+        }
+
+        obstaclePlacements++;
+        placedThisRound = obstaclePlacements >= ObstaclePlacementLimit;
+        if (placedThisRound)
+            AdvanceBuilderTurn();
     }
 
     private void FocusFront()
@@ -824,6 +1022,10 @@ public partial class BarnBuildRounds : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (playerMoveActions != null)
+            foreach (InputAction action in playerMoveActions) action?.Dispose();
+        if (playerJumpActions != null)
+            foreach (InputAction action in playerJumpActions) action?.Dispose();
         Destroy(modelMaterial);
         Destroy(menuSkin);
         DisposePiecePhotos();
