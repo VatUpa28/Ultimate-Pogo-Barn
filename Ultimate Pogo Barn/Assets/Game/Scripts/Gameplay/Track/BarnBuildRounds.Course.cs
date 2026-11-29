@@ -28,7 +28,7 @@ public partial class BarnBuildRounds
     private bool sectionAddedThisRound;
     private bool initialBuildPending;
     private const int ObstaclePlacementLimit = 3;
-    private const int WinningScore = 1000;
+    private const int WinningScore = 2000;
     private int obstaclePlacements;
 
     private static readonly Piece[] Blueprints =
@@ -516,7 +516,7 @@ public partial class BarnBuildRounds
         Rect bar = new Rect(panel.x + 118f, y + 3f, panel.width - 178f, 22f);
         GUI.color = new Color(.08f, .12f, .17f, .95f);
         GUI.DrawTexture(bar, Texture2D.whiteTexture);
-        bar.width *= Mathf.Clamp01(score / 1000f);
+        bar.width *= Mathf.Clamp01(score / (float)WinningScore);
         GUI.color = color;
         GUI.DrawTexture(bar, Texture2D.whiteTexture);
         GUI.color = Color.white;
