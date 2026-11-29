@@ -529,11 +529,17 @@ public partial class BarnBuildRounds
         placedThisRound = false;
         obstaclePlacements = 0;
         buildTurnRemaining = buildTurnSeconds;
+
+        sectionAddedThisRound = false;
+
         if (playerIndex == 0)
         {
-            sectionAddedThisRound = false;
-            foreach (int index in reachedFlags[0]) ShowCheckpointFlag(checkpointMarkers[index], false);
-            foreach (int index in reachedFlags[1]) ShowCheckpointFlag(checkpointMarkers[index], false);
+            foreach (int index in reachedFlags[0])
+                ShowCheckpointFlag(checkpointMarkers[index], false);
+
+            foreach (int index in reachedFlags[1])
+                ShowCheckpointFlag(checkpointMarkers[index], false);
+
             reachedFlags[0].Clear();
             reachedFlags[1].Clear();
         }
@@ -543,6 +549,9 @@ public partial class BarnBuildRounds
 
     private void AdvanceBuilderTurn()
     {
+
+        placedThisRound = false;
+
         if (builderPlayerIndex == 0)
         {
             BeginBuilderTurn(1);

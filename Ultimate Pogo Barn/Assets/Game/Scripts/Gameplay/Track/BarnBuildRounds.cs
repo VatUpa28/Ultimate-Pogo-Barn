@@ -9,7 +9,7 @@ public partial class BarnBuildRounds : MonoBehaviour
     private const float PanelWidth = 240f;
     private const float RampLowEdge = 0.24f * CellSize / 2f;
     private const float RampRise = 0.54f * CellSize / 2f;
-    private const int ObstacleLayer = 2; // Ignore Raycast
+    private const int ObstacleLayer = 2;
     private static readonly Vector3 CameraOffset = new Vector3(0f, 7.5f, -17f);
     private static readonly string[] ModelNames =
     {
@@ -96,6 +96,8 @@ public partial class BarnBuildRounds : MonoBehaviour
     private Vector3 hoverPosition;
     private Quaternion hoverRotation = Quaternion.identity;
     private bool validPlacement;
+
+    private bool placedThisRound;
 
     private bool IsSection => IsPlatform(selectedPiece, selectedPrefab);
     private bool PlacementComplete => sectionAddedThisRound ||
@@ -261,30 +263,38 @@ public partial class BarnBuildRounds : MonoBehaviour
             return;
         }
 
+        
         if (phase == RoundPhase.Countdown || phase == RoundPhase.Riding)
         {
             bool splitView = rider != null && riderPlayer2 != null;
             mapCamera.rect = splitView ? new Rect(0f, 0f, 0.5f, 1f) : new Rect(0f, 0f, 1f, 1f);
+
             if (player2Camera != null)
             {
                 player2Camera.rect = new Rect(0.5f, 0f, 0.5f, 1f);
                 player2Camera.enabled = splitView;
             }
+
             if (phase == RoundPhase.Countdown)
             {
                 countdownRemaining -= Time.deltaTime;
+
                 if (countdownRemaining <= 0f)
                 {
                     phase = RoundPhase.Riding;
                     foreach (InputAction action in playerMoveActions) action.Enable();
                     foreach (InputAction action in playerJumpActions) action.Enable();
                 }
+
                 return;
             }
+
             runTime += Time.deltaTime;
             UpdateRider(0);
+
             if (phase == RoundPhase.Riding)
                 UpdateRider(1);
+
             return;
         }
 
@@ -292,14 +302,19 @@ public partial class BarnBuildRounds : MonoBehaviour
         {
             mapCamera.rect = new Rect(0f, 0f, 1f, 1f);
             if (player2Camera != null) player2Camera.enabled = false;
+
             summaryRemaining -= Time.deltaTime;
-            if (summaryRemaining <= 0f) BeginBuilderTurn(0);
+
+            if (summaryRemaining <= 0f)
+                BeginBuilderTurn(0);
+
             return;
         }
 
         if (phase == RoundPhase.Choosing || phase == RoundPhase.Placing)
         {
             buildTurnRemaining -= Time.deltaTime;
+
             if (buildTurnRemaining <= 0f)
             {
                 AdvanceBuilderTurn();
@@ -308,11 +323,15 @@ public partial class BarnBuildRounds : MonoBehaviour
         }
 
         mapCamera.rect = new Rect(0f, 0f, 1f, 1f);
-        if (player2Camera != null) player2Camera.enabled = false;
+
+        if (player2Camera != null)
+            player2Camera.enabled = false;
+
         MoveCamera();
+
         if (phase != RoundPhase.Placing)
             return;
-        }
+
 
         if (IsWall && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
             wallQuarterTurns = (wallQuarterTurns + 1) % 4;
