@@ -1,39 +1,33 @@
 using UnityEngine;
 
-public partial class BarnBuildRounds
-{
+public partial class BarnBuildRounds {
     private Material dungeonMaterial;
     private Material sawMaterial;
     private Mesh sawMesh;
 
-    private Material DungeonMaterial()
-    {
+    private Material DungeonMaterial() {
         if (dungeonMaterial != null) return dungeonMaterial;
         dungeonMaterial = new Material(modelMaterial);
         dungeonMaterial.mainTexture = Resources.Load<Texture2D>("BarnCourse/Dungeon/Textures/colormap");
         return dungeonMaterial;
     }
 
-    private bool HitsHazard(Vector3 position)
-    {
+    private bool HitsHazard(Vector3 position) {
         var cell = new Vector2Int(Mathf.RoundToInt(position.x / CellSize), Mathf.RoundToInt(position.z / CellSize));
         if (!hazardCells.Contains(cell) || !tileHeights.TryGetValue(cell, out float height)) return false;
         Vector3 offset = position - CellPosition(cell, height);
         return offset.y >= 0.15f && offset.y <= 1.45f && offset.x * offset.x + offset.z * offset.z < .78f;
     }
 
-    private GameObject CreateSaw(Material material, bool forPhoto)
-    {
+    private GameObject CreateSaw(Material material, bool forPhoto) {
         var root = new GameObject("Saw");
         var blade = new GameObject("Spinning Blade").transform;
         blade.SetParent(root.transform, false);
         blade.localPosition = Vector3.up * 0.65f;
         blade.gameObject.AddComponent<MeshFilter>().sharedMesh = SawMesh();
         var renderer = blade.gameObject.AddComponent<MeshRenderer>();
-        if (material == modelMaterial)
-        {
-            if (!sawMaterial)
-            {
+        if (material == modelMaterial) {
+            if (!sawMaterial) {
                 sawMaterial = new Material(previewMaterial) { color = new Color(.67f,.80f,.91f) };
                 sawMaterial.SetFloat("_Gloss", .73f);
             }
@@ -43,8 +37,7 @@ public partial class BarnBuildRounds
         else renderer.sharedMaterial = material;
 
         GameObject shield = Resources.Load<GameObject>("BarnCourse/Dungeon/shield-round");
-        if (shield && material == modelMaterial)
-        {
+        if (shield && material == modelMaterial) {
             var hub = Instantiate(shield, blade);
             Bounds bounds = GetBounds(hub);
             float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
@@ -56,16 +49,14 @@ public partial class BarnBuildRounds
         return root;
     }
 
-    private Mesh SawMesh()
-    {
+    private Mesh SawMesh() {
         if (sawMesh) return sawMesh;
         const int edge = 42;
         var vertices = new Vector3[edge * 2 + 2];
         var indices = new int[edge * 12];
         vertices[edge * 2] = new Vector3(0, 0, -.06f);
         vertices[edge * 2 + 1] = new Vector3(0, 0, .06f);
-        for (int i = 0; i < edge; i++)
-        {
+        for (int i = 0; i < edge; i++) {
             float angle = i * Mathf.PI * 2f / edge;
             float radius = i % 3 == 0 ? .66f : .49f;
             Vector3 point = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, -.06f);

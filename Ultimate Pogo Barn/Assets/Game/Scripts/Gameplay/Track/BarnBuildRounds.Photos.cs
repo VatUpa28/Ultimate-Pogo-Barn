@@ -3,16 +3,14 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-public partial class BarnBuildRounds
-{
+public partial class BarnBuildRounds {
     private const int PiecePhotoLayer = 31;
     private static readonly Color PiecePhotoBackground = new Color(.13f, .14f, .17f);
     private readonly Dictionary<(Piece, PrefabOption), RenderTexture> piecePhotos =
         new Dictionary<(Piece, PrefabOption), RenderTexture>();
     private Camera pieceCamera;
 
-    private Texture GetPiecePhoto(Piece piece, PrefabOption option)
-    {
+    private Texture GetPiecePhoto(Piece piece, PrefabOption option) {
         if (option != null && option.thumbnail != null)
             return option.thumbnail;
         if (piecePhotos.TryGetValue((piece, option), out RenderTexture photo) && photo != null)
@@ -24,59 +22,49 @@ public partial class BarnBuildRounds
         return IsPlatform(piece) ? icons[(int)Piece.Grass] : null;
     }
 
-    private void PreparePiecePhotos()
-    {
+    private void LoadPiecePhotos() {
         if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
             return;
 
-        foreach (var offer in offers)
-        {
+        foreach (var offer in offers) {
             if ((offer.custom != null && offer.custom.thumbnail != null) || piecePhotos.ContainsKey(offer))
                 continue;
-            piecePhotos.Add(offer, PhotographPiece(offer.piece, offer.custom));
+            piecePhotos.Add(offer, TakePiecePhoto(offer.piece, offer.custom));
             break;
         }
     }
 
-    private RenderTexture PhotographPiece(Piece piece, PrefabOption option)
-    {
+    private RenderTexture TakePiecePhoto(Piece piece, PrefabOption option) {
         GameObject model;
-        if (option != null)
-        {
+        if (option != null) {
             if (IsPlatformPrefab(option.prefab))
                 model = CreateCustomPlatform(option.prefab, false, true);
-            else
-            {
+            else {
                 model = new GameObject("Custom Piece Photo");
-                CopyPreviewGeometry(option.prefab.transform, model.transform, true);
+                CopyModelForPreview(option.prefab.transform, model.transform, true);
             }
         }
-        else
-        {
+        else {
             model = IsPlatform(piece)
                 ? CreateSection(piece, modelMaterial, false)
                 : CreateObstacle(piece, modelMaterial, true);
         }
 
-        return RenderMenuPhoto(model, option?.prefab.name ?? piece.ToString());
+        return TakeMenuPhoto(model, option?.prefab.name ?? piece.ToString());
     }
 
-    private RenderTexture PhotographCharacter(Transform source)
-    {
+    private RenderTexture PhotographCharacter(Transform source) {
         var model = new GameObject("Character Photo");
-        CopyPreviewGeometry(source, model.transform, true);
-        return RenderMenuPhoto(model, source.name, true);
+        CopyModelForPreview(source, model.transform, true);
+        return TakeMenuPhoto(model, source.name, true);
     }
 
-    private RenderTexture RenderMenuPhoto(GameObject model, string label, bool faceCharacter = false)
-    {
-        try
-        {
+    private RenderTexture TakeMenuPhoto(GameObject model, string label, bool faceCharacter = false) {
+        try {
             if (model.GetComponentInChildren<Renderer>() == null)
                 return null;
 
-            if (pieceCamera == null)
-            {
+            if (pieceCamera == null) {
                 var cameraObject = new GameObject("Piece Photo Camera");
                 cameraObject.transform.SetParent(transform, false);
                 pieceCamera = cameraObject.AddComponent<Camera>();
@@ -109,15 +97,13 @@ public partial class BarnBuildRounds
             float halfHeight = Vector3.Dot(extents, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
             pieceCamera.orthographicSize = Mathf.Max(.25f, Mathf.Max(halfHeight, halfWidth / pieceCamera.aspect) * 1.15f);
 
-            var photo = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
-            {
+            var photo = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) {
                 name = "Menu Photo - " + label,
                 antiAliasing = 2,
                 filterMode = FilterMode.Bilinear
             };
             var request = new UniversalRenderPipeline.SingleCameraRequest { destination = photo };
-            if (!RenderPipeline.SupportsRenderRequest(pieceCamera, request))
-            {
+            if (!RenderPipeline.SupportsRenderRequest(pieceCamera, request)) {
                 Destroy(photo);
                 return null;
             }
@@ -125,17 +111,14 @@ public partial class BarnBuildRounds
             RenderPipeline.SubmitRenderRequest(pieceCamera, request);
             return photo;
         }
-        finally
-        {
+        finally {
             model.SetActive(false);
             Destroy(model);
         }
     }
 
-    private void DisposePiecePhotos()
-    {
-        foreach (RenderTexture photo in piecePhotos.Values)
-        {
+    private void ClearPiecePhotos() {
+        foreach (RenderTexture photo in piecePhotos.Values) {
             if (photo == null) continue;
             photo.Release();
             Destroy(photo);

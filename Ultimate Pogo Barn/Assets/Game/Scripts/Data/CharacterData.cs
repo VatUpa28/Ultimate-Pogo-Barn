@@ -2,8 +2,7 @@
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "NewCharacter", menuName = "Ultimate Pogo Barn/Character Data")]
-public class CharacterData : ScriptableObject
-{
+public class CharacterData : ScriptableObject {
     [Header("Character Information")]
     public string characterName;
 

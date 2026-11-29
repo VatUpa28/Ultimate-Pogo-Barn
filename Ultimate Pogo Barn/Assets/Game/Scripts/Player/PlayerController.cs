@@ -2,10 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(Rigidbody))]
-public class PlayerController : MonoBehaviour
-{
-    private enum PlayerState
-    {
+public class PlayerController : MonoBehaviour {
+    private enum PlayerState {
         Grounded,
         Charging,
         Airborne
@@ -67,7 +65,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float groundCheckDistance = 0.3f;
     [SerializeField] private LayerMask groundLayer;
 
-    private Rigidbody rb;
+    private Rigidbody body;
 
     private PlayerState currentState = PlayerState.Grounded;
 
@@ -92,11 +90,10 @@ public class PlayerController : MonoBehaviour
     private float bufferedJumpUntil = float.NegativeInfinity;
     private bool bufferedJumpReleased;
 
-    private void Awake()
-    {
-        rb = GetComponent<Rigidbody>();
+    private void Awake() {
+        body = GetComponent<Rigidbody>();
 
-        rb.constraints = RigidbodyConstraints.FreezeRotation;
+        body.constraints = RigidbodyConstraints.FreezeRotation;
 
         orbitAngle = useTrackSteering ? 0f : Random.Range(0f, 360f);
 
@@ -114,18 +111,16 @@ public class PlayerController : MonoBehaviour
             UpdateModelPosition();
     }
 
-    private void OnEnable()
-    {
+    private void OnEnable() {
+        body = GetComponent<Rigidbody>();
         BindInputActions();
     }
 
-    private void OnDisable()
-    {
+    private void OnDisable() {
         UnbindInputActions();
     }
 
-    public void SetLocalInputActions(InputAction move, InputAction jump)
-    {
+    public void SetLocalInputActions(InputAction move, InputAction jump) {
         UnbindInputActions();
         localMoveAction = move;
         localJumpAction = jump;
@@ -133,13 +128,11 @@ public class PlayerController : MonoBehaviour
             BindInputActions();
     }
 
-    private void BindInputActions()
-    {
+    private void BindInputActions() {
         boundMoveAction = localMoveAction != null ? localMoveAction : moveAction != null ? moveAction.action : null;
         boundJumpAction = localJumpAction != null ? localJumpAction : jumpAction != null ? jumpAction.action : null;
 
-        if (boundMoveAction != null)
-        {
+        if (boundMoveAction != null) {
             if (localMoveAction == null)
                 boundMoveAction.actionMap.Enable();
             else
@@ -149,8 +142,7 @@ public class PlayerController : MonoBehaviour
             moveInput = boundMoveAction.ReadValue<Vector2>();
         }
 
-        if (boundJumpAction != null)
-        {
+        if (boundJumpAction != null) {
             if (localJumpAction == null)
                 boundJumpAction.actionMap.Enable();
             else
@@ -160,18 +152,15 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private void UnbindInputActions()
-    {
-        if (boundMoveAction != null)
-        {
+    private void UnbindInputActions() {
+        if (boundMoveAction != null) {
             boundMoveAction.performed -= OnMove;
             boundMoveAction.canceled -= OnMove;
             if (localMoveAction != null)
                 boundMoveAction.Disable();
         }
 
-        if (boundJumpAction != null)
-        {
+        if (boundJumpAction != null) {
             boundJumpAction.started -= OnJumpStarted;
             boundJumpAction.canceled -= OnJumpReleased;
             if (localJumpAction != null)
@@ -182,8 +171,7 @@ public class PlayerController : MonoBehaviour
         boundJumpAction = null;
     }
 
-    private void Update()
-    {
+    private void Update() {
         if (useTrackSteering)
             UpdateTrackHeading();
 
@@ -192,55 +180,46 @@ public class PlayerController : MonoBehaviour
         HandleAirRotation();
     }
 
-    private void FixedUpdate()
-    {
+    private void FixedUpdate() {
         CheckGround();
 
-        if (useTrackSteering && currentState == PlayerState.Grounded && Time.time <= bufferedJumpUntil)
-        {
+        if (useTrackSteering && currentState == PlayerState.Grounded && Time.time <= bufferedJumpUntil) {
             BeginJumpCharge();
             jumpRequested = bufferedJumpReleased;
             bufferedJumpUntil = float.NegativeInfinity;
         }
 
-        if (jumpRequested)
-        {
+        if (jumpRequested) {
             ExecuteJump();
             return;
         }
 
         if (!useTrackSteering) return;
-        if (currentState == PlayerState.Airborne)
-        {
+        if (currentState == PlayerState.Airborne) {
             ApplyTrackAirSteering();
             return;
         }
 
-        Vector3 velocity = rb.linearVelocity;
+        Vector3 velocity = body.linearVelocity;
         float grip = Mathf.Exp(-6f * Time.fixedDeltaTime);
-        rb.linearVelocity = new Vector3(velocity.x * grip, velocity.y, velocity.z * grip);
+        body.linearVelocity = new Vector3(velocity.x * grip, velocity.y, velocity.z * grip);
     }
 
-    private void OnMove(InputAction.CallbackContext context)
-    {
+    private void OnMove(InputAction.CallbackContext context) {
         moveInput = context.ReadValue<Vector2>();
     }
 
-    private void OnJumpStarted(InputAction.CallbackContext context)
-    {
-        if (currentState == PlayerState.Grounded)
-        {
+    private void OnJumpStarted(InputAction.CallbackContext context) {
+        if (currentState == PlayerState.Grounded) {
             BeginJumpCharge();
         }
-        else if (useTrackSteering && currentState == PlayerState.Airborne)
-        {
+        else if (useTrackSteering && currentState == PlayerState.Airborne) {
             bufferedJumpUntil = Time.time + TrackJumpBufferTime;
             bufferedJumpReleased = false;
         }
     }
 
-    private void BeginJumpCharge()
-    {
+    private void BeginJumpCharge() {
         lockedJumpDirection = currentOrbitDirection;
         if (!useTrackSteering)
             lockedJumpDirection = Vector3.ProjectOnPlane(lockedJumpDirection, Vector3.up).normalized;
@@ -251,20 +230,16 @@ public class PlayerController : MonoBehaviour
         currentState = PlayerState.Charging;
     }
 
-    private void OnJumpReleased(InputAction.CallbackContext context)
-    {
-        if (currentState == PlayerState.Charging)
-        {
+    private void OnJumpReleased(InputAction.CallbackContext context) {
+        if (currentState == PlayerState.Charging) {
             jumpRequested = true;
         }
-        else if (useTrackSteering && Time.time <= bufferedJumpUntil)
-        {
+        else if (useTrackSteering && Time.time <= bufferedJumpUntil) {
             bufferedJumpReleased = true;
         }
     }
 
-    private void UpdateTrackHeading()
-    {
+    private void UpdateTrackHeading() {
         if (currentState != PlayerState.Grounded)
             return;
 
@@ -272,34 +247,30 @@ public class PlayerController : MonoBehaviour
         UpdateOrbitDirection();
     }
 
-    private void ApplyTrackAirSteering()
-    {
+    private void ApplyTrackAirSteering() {
         if (moveInput.sqrMagnitude <= 0.01f)
             return;
 
-        Vector3 velocity = rb.linearVelocity;
+        Vector3 velocity = body.linearVelocity;
         var horizontal = new Vector2(velocity.x, velocity.z);
         float speed = Mathf.Max(horizontal.magnitude, minJumpSpeed);
         Vector2 desired = moveInput.normalized * speed;
         Vector2 steered = Vector2.MoveTowards(horizontal, desired, TrackAirTurnRate * Time.fixedDeltaTime);
-        rb.linearVelocity = new Vector3(steered.x, velocity.y, steered.y);
+        body.linearVelocity = new Vector3(steered.x, velocity.y, steered.y);
     }
 
-    private void HandleGroundedOrbit()
-    {
+    private void HandleGroundedOrbit() {
         if (currentState != PlayerState.Grounded)
             return;
 
-        if (useTrackSteering)
-        {
+        if (useTrackSteering) {
             UpdateTrackWobble();
             return;
         }
 
         orbitAngle += rotationSpeed * Time.deltaTime;
         radiusTimer += Time.deltaTime;
-        if (radiusTimer >= radiusChangeInterval)
-        {
+        if (radiusTimer >= radiusChangeInterval) {
             radiusTimer = 0f;
             targetRadius = Random.Range(minRadius, maxRadius);
             targetOrbitPitch = Random.Range(minOrbitPitch, maxOrbitPitch);
@@ -311,8 +282,7 @@ public class PlayerController : MonoBehaviour
         UpdateModelPosition();
     }
 
-    private void UpdateOrbitDirection()
-    {
+    private void UpdateOrbitDirection() {
         float yawRadians = orbitAngle * Mathf.Deg2Rad;
         float pitchRadians = currentOrbitPitch * Mathf.Deg2Rad;
 
@@ -325,8 +295,7 @@ public class PlayerController : MonoBehaviour
         ).normalized;
     }
 
-    private void UpdateTrackWobble()
-    {
+    private void UpdateTrackWobble() {
         if (playerVisuals == null)
             return;
 
@@ -336,8 +305,7 @@ public class PlayerController : MonoBehaviour
             * Quaternion.Euler(Mathf.Sin(sway) * trackWobble, 0f, Mathf.Cos(sway) * trackWobble * 0.7f);
     }
 
-    private void UpdateModelPosition()
-    {
+    private void UpdateModelPosition() {
         if (playerVisuals == null)
             return;
 
@@ -345,14 +313,12 @@ public class PlayerController : MonoBehaviour
         playerVisuals.localRotation = Quaternion.LookRotation(currentOrbitDirection, Vector3.up);
     }
 
-    private void HandleJumpCharge()
-    {
+    private void HandleJumpCharge() {
         if (currentState == PlayerState.Charging && !jumpRequested)
             chargeTime = Mathf.Min(chargeTime + Time.deltaTime, JumpChargeDuration);
     }
 
-    private void ExecuteJump()
-    {
+    private void ExecuteJump() {
         jumpRequested = false;
 
         float duration = JumpChargeDuration;
@@ -367,12 +333,11 @@ public class PlayerController : MonoBehaviour
 
         Vector3 jumpVelocity = lockedJumpDirection * horizontalSpeed + Vector3.up * verticalSpeed;
 
-        rb.linearVelocity = jumpVelocity;
+        body.linearVelocity = jumpVelocity;
         if (jumpEffects != null && groundCheck != null)
             jumpEffects.Emit(groundCheck.position + Vector3.down * 0.20f, lockedJumpDirection);
 
-        if (playerVisuals != null)
-        {
+        if (playerVisuals != null) {
             playerVisuals.localPosition =
                 Vector3.up * modelHeightOffset;
         }
@@ -384,16 +349,14 @@ public class PlayerController : MonoBehaviour
 
     // AIRBORNE ROTATION
 
-    private void HandleAirRotation()
-    {
+    private void HandleAirRotation() {
         if (currentState != PlayerState.Airborne)
             return;
 
         if (playerVisuals == null)
             return;
 
-        if (useTrackSteering)
-        {
+        if (useTrackSteering) {
             Quaternion lean = Quaternion.Euler(moveInput.y * 4f, orbitAngle, -moveInput.x * 6f);
             playerVisuals.localRotation = Quaternion.Slerp(playerVisuals.localRotation, lean, 12f * Time.deltaTime);
             return;
@@ -403,19 +366,17 @@ public class PlayerController : MonoBehaviour
         playerVisuals.Rotate(Vector3.right, moveInput.y * airRotationSpeed * Time.deltaTime, Space.Self);
     }
 
-    private void CheckGround()
-    {
-        if (currentState == PlayerState.Charging || groundCheck == null || rb.linearVelocity.y > 0.1f)
+    private void CheckGround() {
+        if (currentState == PlayerState.Charging || groundCheck == null || body.linearVelocity.y > 0.1f)
             return;
 
         bool foundGround = Physics.SphereCast(groundCheck.position, groundCheckRadius, Vector3.down,
             out RaycastHit hit, groundCheckDistance, groundLayer, QueryTriggerInteraction.Ignore);
-        if (foundGround && hit.normal.y > 0.5f && hit.collider.GetComponentInParent<PogoSurface>() != null)
-        {
+        if (foundGround && hit.normal.y > 0.5f && hit.collider.GetComponentInParent<PogoSurface>() != null) {
             currentState = PlayerState.Grounded;
-            Vector3 velocity = rb.linearVelocity;
+            Vector3 velocity = body.linearVelocity;
             if (velocity.y < 0f)
-                rb.linearVelocity = new Vector3(velocity.x, 0f, velocity.z);
+                body.linearVelocity = new Vector3(velocity.x, 0f, velocity.z);
             return;
         }
 

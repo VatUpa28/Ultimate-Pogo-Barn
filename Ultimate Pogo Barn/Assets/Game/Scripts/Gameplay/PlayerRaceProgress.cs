@@ -1,7 +1,6 @@
 using UnityEngine;
 
-public class PlayerRaceProgress : MonoBehaviour
-{
+public class PlayerRaceProgress : MonoBehaviour {
     [Min(0)] public int totalCheckpoints;
     public int nextCheckpoint = 1;
     public bool finished;
@@ -11,18 +10,15 @@ public class PlayerRaceProgress : MonoBehaviour
     private float startTime;
     private bool raceStarted;
 
-    public string PlayerName
-    {
+    public string PlayerName {
         get { return playerName; }
-        set
-        {
+        set {
             if (!string.IsNullOrWhiteSpace(value))
                 playerName = value.Trim();
         }
     }
 
-    public void Initialize(Map1RaceManager manager, string displayName, int checkpointCount)
-    {
+    public void Initialize(Map1RaceManager manager, string displayName, int checkpointCount) {
         raceManager = manager;
         PlayerName = displayName;
         totalCheckpoints = Mathf.Max(0, checkpointCount);
@@ -32,29 +28,25 @@ public class PlayerRaceProgress : MonoBehaviour
         raceStarted = false;
     }
 
-    private void Start()
-    {
+    private void Start() {
         if (!raceStarted)
             BeginRace();
     }
 
-    public void BeginRace()
-    {
+    public void BeginRace() {
         if (raceStarted)
             return;
         startTime = Time.time;
         raceStarted = true;
     }
 
-    public void RegisterCheckpoint(int number)
-    {
+    public void RegisterCheckpoint(int number) {
         if (finished || number != nextCheckpoint)
             return;
         nextCheckpoint++;
     }
 
-    public void Finish()
-    {
+    public void Finish() {
         if (finished || nextCheckpoint <= totalCheckpoints)
             return;
         finished = true;
@@ -65,8 +57,7 @@ public class PlayerRaceProgress : MonoBehaviour
             raceManager.ReportFinish(this, finishTime);
     }
 
-    public string GetProgressLabel()
-    {
+    public string GetProgressLabel() {
         return finished
             ? playerName + ": finished in " + finishTime.ToString("F2") + "s"
             : playerName + ": checkpoint " + Mathf.Min(nextCheckpoint - 1, totalCheckpoints) + "/" + totalCheckpoints;

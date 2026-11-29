@@ -1,12 +1,10 @@
 using UnityEngine;
 
-public class BarnJumpEffects : MonoBehaviour
-{
+public class BarnJumpEffects : MonoBehaviour {
     [SerializeField] private Material puffMaterial;
     private ParticleSystem puffs;
 
-    private void Awake()
-    {
+    private void Awake() {
         if (puffMaterial == null)
             return;
 
@@ -43,21 +41,18 @@ public class BarnJumpEffects : MonoBehaviour
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
     }
 
-    public void Emit(Vector3 position, Vector3 jumpDirection)
-    {
+    public void Emit(Vector3 position, Vector3 jumpDirection) {
         if (puffs == null)
             return;
 
         if (!puffs.isPlaying)
             puffs.Play();
 
-        for (int i = 0; i < 12; i++)
-        {
+        for (int i = 0; i < 12; i++) {
             bool sparkle = i >= 8;
             Vector2 offset = Random.insideUnitCircle;
             Vector3 spread = new Vector3(offset.x, 0f, offset.y);
-            var particle = new ParticleSystem.EmitParams
-            {
+            var particle = new ParticleSystem.EmitParams {
                 position = position + spread * 0.17f,
                 velocity = spread * (sparkle ? 3.25f : 1.85f) - jumpDirection * 0.65f
                            + Vector3.up * Random.Range(0.45f, sparkle ? 2.8f : 1.6f),
