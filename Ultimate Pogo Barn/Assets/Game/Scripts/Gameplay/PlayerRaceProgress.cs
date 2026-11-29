@@ -11,12 +11,20 @@ public class PlayerRaceProgress : MonoBehaviour
     private float startTime;
     private bool raceStarted;
 
-    public string PlayerName => playerName;
+    public string PlayerName
+    {
+        get { return playerName; }
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                playerName = value.Trim();
+        }
+    }
 
     public void Initialize(Map1RaceManager manager, string displayName, int checkpointCount)
     {
         raceManager = manager;
-        playerName = displayName;
+        PlayerName = displayName;
         totalCheckpoints = Mathf.Max(0, checkpointCount);
         nextCheckpoint = 1;
         finished = false;

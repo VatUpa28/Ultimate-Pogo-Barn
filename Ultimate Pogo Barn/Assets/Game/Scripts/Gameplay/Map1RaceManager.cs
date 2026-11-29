@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 
 public class Map1RaceManager : MonoBehaviour
 {
+    private string player1NameInput = "Player 1";
+    private string player2NameInput = "Player 2";
     [Header("Local Players")]
     [SerializeField] private GameObject playerPrefab;
     [SerializeField] private Transform player1Spawn;
@@ -126,8 +128,31 @@ public class Map1RaceManager : MonoBehaviour
 
     private void OnGUI()
     {
+        GUI.Label(new Rect(15, 70, 100, 25), "Player 1 Name:");
+        player1NameInput = GUI.TextField(
+            new Rect(120, 70, 150, 25),
+            player1NameInput,
+            15
+        );
+
+        GUI.Label(new Rect(15, 100, 100, 25), "Player 2 Name:");
+        player2NameInput = GUI.TextField(
+            new Rect(120, 100, 150, 25),
+            player2NameInput,
+            15
+        );
+
+        if (GUI.Button(new Rect(15, 130, 150, 30), "Apply Names"))
+        {
+            if (players[0] != null)
+                players[0].PlayerName = player1NameInput;
+
+            if (players[1] != null)
+                players[1].PlayerName = player2NameInput;
+        }
+
         GUI.Label(new Rect(15, 15, 320, 25), "ULTIMATE POGO BARN");
-        GUI.Label(new Rect(15, 40, 400, 25), currentState == UPBRaceState.Finished
+        GUI.Label(new Rect(15, 1700, 400, 25), currentState == UPBRaceState.Finished
             ? "Winner: " + winner + " - " + winningTime.ToString("F2") + "s"
             : currentState == UPBRaceState.Racing ? "Race in progress!" : "Waiting to start...");
 
@@ -136,7 +161,7 @@ public class Map1RaceManager : MonoBehaviour
             PlayerRaceProgress player = players[i];
             if (player == null)
                 continue;
-            GUI.Label(new Rect(15, 70 + i * 22, 400, 22), player.GetProgressLabel());
+            GUI.Label(new Rect(15, 200 + i * 22, 400, 22), player.GetProgressLabel());
         }
     }
 }

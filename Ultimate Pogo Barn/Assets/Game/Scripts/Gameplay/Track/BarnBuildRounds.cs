@@ -104,6 +104,32 @@ public partial class BarnBuildRounds : MonoBehaviour
 
     private float MenuWidth => Mathf.Min(PanelWidth, Screen.width * 0.4f);
 
+    private string player1Name = "Player 1";
+    private string player2Name = "Player 2";
+
+    public string Player1Name
+    {
+        get { return player1Name; }
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                player1Name = value.Trim();
+        }
+    }
+
+    public string Player2Name
+    {
+        get { return player2Name; }
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                player2Name = value.Trim();
+        }
+    }
+
+    private string player1NameInput = "Player 1";
+    private string player2NameInput = "Player 2";
+
     private void Start()
     {
         for (int i = 0; i < ModelNames.Length; i++)
@@ -574,7 +600,7 @@ public partial class BarnBuildRounds : MonoBehaviour
         }
 
         GameObject newRider = Instantiate(pogoPlayerPrefab, position, Quaternion.identity, transform);
-        newRider.name = "Player " + (playerIndex + 1);
+        newRider.name = playerIndex == 0 ? Player1Name : Player2Name;
         (playerIndex == 0 ? characterSelection : characterSelectionPlayer2)?.ApplyToRider(newRider, playerIndex);
         PlayerController controller = newRider.GetComponent<PlayerController>();
         if (controller != null)
@@ -649,7 +675,7 @@ public partial class BarnBuildRounds : MonoBehaviour
             {
                 playerFinishedRound[playerIndex] = true;
                 RemoveRider(playerIndex);
-                notice = "Player " + (playerIndex + 1) + " is out of respawns";
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " is out of respawns";
                 checkpointNotice = false;
                 noticeUntil = Time.unscaledTime + 2f;
                 ResolveRideIfComplete();

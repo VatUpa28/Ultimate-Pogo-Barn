@@ -102,12 +102,12 @@ public partial class BarnBuildRounds
             {
                 checkpointFirstPlayers[i] = playerIndex;
                 scores[playerIndex] += 150;
-                notice = "Player " + (playerIndex + 1) + " reached checkpoint first: +150";
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " reached checkpoint first: +150";
             }
             else
             {
                 scores[playerIndex] += 100;
-                notice = "Player " + (playerIndex + 1) + " checkpoint: +100";
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " checkpoint: +100";
             }
             checkpointNotice = true;
             noticeUntil = Time.unscaledTime + 2.5f;
@@ -121,7 +121,7 @@ public partial class BarnBuildRounds
                 if (firstPlayerAtEnd < 0) firstPlayerAtEnd = playerIndex;
                 scores[playerIndex] += finishBonus;
                 playerFinishedRound[playerIndex] = true;
-                notice = "Player " + (playerIndex + 1) + " finished this round: +" + finishBonus;
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " finished this round: +" + finishBonus;
                 noticeUntil = Time.unscaledTime + 2f;
                 RemoveRider(playerIndex);
             }
@@ -131,7 +131,7 @@ public partial class BarnBuildRounds
                 winningPlayer = playerIndex;
                 RemoveRiders();
                 phase = RoundPhase.Won;
-                notice = "Player " + (playerIndex + 1) + " reached " + WinningScore + " points and wins!";
+                notice = (playerIndex == 0 ? Player1Name : Player2Name) + " reached " + WinningScore + " points and wins!";
                 noticeUntil = Time.unscaledTime + 3f;
                 return;
             }
@@ -173,7 +173,7 @@ public partial class BarnBuildRounds
             destination = point;
         }
         SpawnRider(playerIndex, destination + (playerIndex == 0 ? Vector3.left : Vector3.right) * 0.72f);
-        notice = "Player " + (playerIndex + 1) + " back on the course";
+        notice = (playerIndex == 0 ? Player1Name : Player2Name) + " back on the course";
         checkpointNotice = false;
         noticeUntil = Time.unscaledTime + 1.5f;
     }
@@ -286,7 +286,18 @@ public partial class BarnBuildRounds
         var button = CourseButton();
         if (phase == RoundPhase.SelectingCharacter)
         {
-            if (activeCharacterSelection.Draw(button, menuHeading)) phase = RoundPhase.Menu;
+            if (activeCharacterSelection == null)
+            {
+                phase = RoundPhase.Menu;
+                return;
+            }
+
+            if (activeCharacterSelection.Draw(button, menuHeading))
+            {
+                activeCharacterSelection = null;
+                phase = RoundPhase.Menu;
+            }
+
             return;
         }
 
@@ -316,7 +327,7 @@ public partial class BarnBuildRounds
         {
             DrawPlayerStatus();
             Rect banner = new Rect(Screen.width * .25f, Screen.height - 78f, Screen.width * .5f, 58f);
-            GUI.Box(banner, "Player " + (builderPlayerIndex + 1) + " places one piece  •  " + Mathf.CeilToInt(buildTurnRemaining) + "s remaining");
+            GUI.Box(banner, (builderPlayerIndex == 0 ? Player1Name : Player2Name) + " places one piece  •  " + Mathf.CeilToInt(buildTurnRemaining) + "s remaining");
             return;
         }
 
@@ -324,32 +335,66 @@ public partial class BarnBuildRounds
         if (phase == RoundPhase.Menu || phase == RoundPhase.Won)
         {
             float width = Mathf.Min(480, Screen.width - 24);
-            float height = phase == RoundPhase.Won ? 350f : 245f;
+            float height = phase == RoundPhase.Won ? 350f : 440f;
             var panel = new Rect((Screen.width - width) / 2f, (Screen.height - height) * 0.5f, width, height);
             GUI.Box(panel, GUIContent.none);
             if (phase == RoundPhase.Won)
             {
-                DrawScoreBar(panel, 0, "Player 1", scores[0], new Color(.30f, .73f, 1f));
-                DrawScoreBar(panel, 1, "Player 2", scores[1], new Color(1f, .63f, .28f));
+                DrawScoreBar(panel, 0, Player1Name, scores[0], new Color(.30f, .73f, 1f));
+                DrawScoreBar(panel, 1, Player2Name, scores[1], new Color(1f, .63f, .28f));
             }
             GUILayout.BeginArea(new Rect(panel.x + 22, panel.y + 18, panel.width - 44, panel.height - 36));
             var heading = new GUIStyle(menuHeading) {fontSize = 30, alignment = TextAnchor.MiddleCenter};
-            GUILayout.Label(phase == RoundPhase.Menu ? "Ultimate Pogo Barn" : "Player " + (winningPlayer + 1) + " wins!", heading);
+            GUILayout.Label(phase == RoundPhase.Menu ? "Ultimate Pogo Barn" : (winningPlayer == 0 ? Player1Name : Player2Name) + " wins!", heading);
             GUILayout.Space(10);
             if (phase == RoundPhase.Menu)
             {
-                if (GUILayout.Button("Play", button, GUILayout.Height(47))) ResetCourse(false);
+                GUILayout.Label("Player Names");
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Player 1:", GUILayout.Width(75));
+                player1NameInput = GUILayout.TextField(player1NameInput, 15);
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Player 2:", GUILayout.Width(75));
+                player2NameInput = GUILayout.TextField(player2NameInput, 15);
+                GUILayout.EndHorizontal();
+
+                if (GUILayout.Button("Apply Names", GUILayout.Height(30)))
+                {
+                    Player1Name = player1NameInput;
+                    Player2Name = player2NameInput;
+
+                    player1NameInput = Player1Name;
+                    player2NameInput = Player2Name;
+                }
+
+                GUILayout.Space(8);
+
+                if (GUILayout.Button("Play", button, GUILayout.Height(47)))
+                    ResetCourse(false);
+
                 if (GUILayout.Button("Customize Player 1", button, GUILayout.Height(40)))
                 {
                     activeCharacterSelection = characterSelection;
-                    characterSelection.Open();
-                    phase = RoundPhase.SelectingCharacter;
+
+                    if (activeCharacterSelection != null)
+                    {
+                        activeCharacterSelection.Open();
+                        phase = RoundPhase.SelectingCharacter;
+                    }
                 }
+
                 if (GUILayout.Button("Customize Player 2", button, GUILayout.Height(40)))
                 {
                     activeCharacterSelection = characterSelectionPlayer2;
-                    characterSelectionPlayer2.Open();
-                    phase = RoundPhase.SelectingCharacter;
+
+                    if (activeCharacterSelection != null)
+                    {
+                        activeCharacterSelection.Open();
+                        phase = RoundPhase.SelectingCharacter;
+                    }
                 }
             }
             else
@@ -418,7 +463,7 @@ public partial class BarnBuildRounds
                 GUILayout.Label(sectionAddedThisRound ? "Platform ready" : "All three obstacles placed");
             }
 
-            GUILayout.Label("Player " + (builderPlayerIndex + 1) + " is placing. The next player starts automatically.");
+            GUILayout.Label((builderPlayerIndex == 0 ? Player1Name : Player2Name) + " is placing. The next player starts automaticaly");
         }
 
         GUILayout.EndArea();
@@ -459,8 +504,8 @@ public partial class BarnBuildRounds
         GUI.Box(panel, GUIContent.none);
         var heading = new GUIStyle(menuHeading) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
         GUI.Label(new Rect(panel.x + 18f, panel.y + 14f, width - 36f, 38f), "Round " + round + " scores", heading);
-        DrawScoreBar(panel, 0, "Player 1", scores[0], new Color(.30f, .73f, 1f));
-        DrawScoreBar(panel, 1, "Player 2", scores[1], new Color(1f, .63f, .28f));
+        DrawScoreBar(panel, 0, Player1Name, scores[0], new Color(.30f, .73f, 1f));
+        DrawScoreBar(panel, 1, Player2Name, scores[1], new Color(1f, .63f, .28f));
         var note = new GUIStyle(menuHeading) { alignment = TextAnchor.MiddleCenter };
         GUI.Label(new Rect(panel.x + 20f, panel.yMax - 42f, width - 40f, 28f), "Next obstacle turns begin shortly", note);
     }
@@ -564,7 +609,7 @@ public partial class BarnBuildRounds
         float left = (Screen.width - width) * .5f;
         float top = (Screen.height - cardHeight) * .48f;
         GUI.Box(new Rect(left, top - 54, width, cardHeight + 68), GUIContent.none);
-        string title = "Player " + (builderPlayerIndex + 1) + " — choose one piece   " + Mathf.CeilToInt(buildTurnRemaining) + "s";
+        string title = (builderPlayerIndex == 0 ? Player1Name : Player2Name) + " — choose one piece   " + Mathf.CeilToInt(buildTurnRemaining) + "s";
         GUI.Label(new Rect(left + 17, top - 41, width - 30, 34), title, menuHeading);
 
         var categoryStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
